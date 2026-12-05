@@ -1,3 +1,4 @@
+import { getFinSightConfig } from "./admin-store";
 import { sanitizeFinSightReport } from "./schema";
 import { getSearchProvider, prioritizeAndIndexSources } from "./search";
 import {
@@ -268,11 +269,14 @@ export async function runFinSightResearch(
     detail: "Querying live web and financial news sources",
   });
 
+  const config = getFinSightConfig();
+  const maxSources = config.maxSources || 10;
+
   const searchProvider = getSearchProvider();
   let rawResults = [];
   try {
     rawResults = await searchProvider.search(plan.searchQueries, {
-      maxResults: 10,
+      maxResults: maxSources,
     });
   } catch (err) {
     if (err instanceof Error && err.message === "TAVILY_QUOTA_EXCEEDED") {
@@ -296,7 +300,7 @@ export async function runFinSightResearch(
     detail: "Deduplicating URLs and prioritizing official & regulatory disclosures",
   });
 
-  const { sources, snippetsById } = prioritizeAndIndexSources(rawResults, 10);
+  const { sources, snippetsById } = prioritizeAndIndexSources(rawResults, maxSources);
 
   // Stage 4: Analysing financial findings with Gemini
   onProgress?.({

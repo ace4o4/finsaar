@@ -15,6 +15,7 @@ interface ResearchInputProps {
   onSubmit: (overrideQuery?: string, overrideCategory?: ResearchCategory) => void;
   isLoading: boolean;
   validationError: string | null;
+  enabledCategories?: ResearchCategory[];
 }
 
 export default function ResearchInput({
@@ -25,6 +26,7 @@ export default function ResearchInput({
   onSubmit,
   isLoading,
   validationError,
+  enabledCategories,
 }: ResearchInputProps) {
   const remaining = MAX_QUERY_LENGTH - query.length;
   const isTooShort = query.trim().length < MIN_QUERY_LENGTH;
@@ -115,6 +117,7 @@ export default function ResearchInput({
           selected={selectedCategory}
           onSelect={onSelectCategory}
           disabled={isLoading}
+          enabledCategories={enabledCategories}
         />
       </div>
     </div>

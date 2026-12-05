@@ -6,13 +6,19 @@ interface ResearchCategoriesProps {
   selected: ResearchCategory | null;
   onSelect: (category: ResearchCategory | null) => void;
   disabled?: boolean;
+  enabledCategories?: ResearchCategory[];
 }
 
 export default function ResearchCategories({
   selected,
   onSelect,
   disabled = false,
+  enabledCategories,
 }: ResearchCategoriesProps) {
+  const visibleCategories = enabledCategories
+    ? RESEARCH_CATEGORIES.filter((c) => enabledCategories.includes(c.id))
+    : RESEARCH_CATEGORIES;
+
   return (
     <div className="flex flex-wrap items-center justify-center gap-2.5">
       <button
@@ -28,7 +34,7 @@ export default function ResearchCategories({
         Auto-detect
       </button>
 
-      {RESEARCH_CATEGORIES.map((cat) => {
+      {visibleCategories.map((cat) => {
         const isActive = selected === cat.id;
         return (
           <button
@@ -50,4 +56,3 @@ export default function ResearchCategories({
     </div>
   );
 }
-

@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, PauseCircle, RefreshCw } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ContactForm from "@/components/ContactForm";
+import type { FinSightHotTopic } from "@/lib/finsight/admin-store";
 import {
   MAX_QUERY_LENGTH,
   MIN_QUERY_LENGTH,
@@ -21,6 +22,15 @@ import ResearchInput from "./ResearchInput";
 import ResearchLoading from "./ResearchLoading";
 import ReportView from "./ReportView";
 
+interface PublicFinSightConfig {
+  enabled: boolean;
+  pausedMessage: string;
+  defaultRegion: string;
+  showHotTopics: boolean;
+  enabledCategories: ResearchCategory[];
+  hotTopics: FinSightHotTopic[];
+}
+
 export default function FinSightWorkspace() {
   const [contactOpen, setContactOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -32,8 +42,28 @@ export default function FinSightWorkspace() {
   const [requestError, setRequestError] = useState<string | null>(null);
   const [report, setReport] = useState<FinSightResponse | null>(null);
   const [showInputMode, setShowInputMode] = useState(true);
+  const [publicConfig, setPublicConfig] = useState<PublicFinSightConfig | null>(
+    null
+  );
 
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/finsight/config", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data: PublicFinSightConfig) => {
+        if (active && data && typeof data.enabled === "boolean") {
+          setPublicConfig(data);
+        }
+      })
+      .catch(() => {
+        // use built-in defaults if config fetch fails
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCancel = () => {
     abortRef.current?.abort();
@@ -176,77 +206,98 @@ export default function FinSightWorkspace() {
           <>
             <ResearchHero />
             <section className="pb-20">
-              <ResearchInput
-                query={query}
-                onQueryChange={setQuery}
-                selectedCategory={selectedCategory}
-                onSelectCategory={setSelectedCategory}
-                onSubmit={runResearch}
-                isLoading={isLoading}
-                validationError={validationError}
-              />
-
-              {report && !isLoading && (
-                <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setShowInputMode(false)}
-                    className="font-body text-sm font-medium text-copper hover:text-copper-dark underline underline-offset-4 cursor-pointer"
-                  >
-                    Return to previous brief: &ldquo;{report.report.title}&rdquo;
-                  </button>
-                </div>
-              )}
-
-              {isLoading && (
-                <ResearchLoading
-                  query={query.trim()}
-                  progress={progress}
-                  onCancel={handleCancel}
-                />
-              )}
-
-              {requestError && !isLoading && (
-                <div
-                  role="alert"
-                  className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-8"
-                >
-                  <div className="bg-terracotta/5 border border-terracotta/25 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3">
-                      <AlertCircle
-                        size={20}
-                        className="text-terracotta shrink-0 mt-0.5"
-                      />
-                      <div>
-                        <p className="font-heading font-semibold text-sm text-navy">
-                          Research could not be completed
-                        </p>
-                        <p className="font-body text-sm text-navy/75 mt-0.5">
-                          {requestError}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => runResearch()}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-navy text-white font-body text-xs font-semibold hover:bg-navy-light transition-colors shrink-0 cursor-pointer"
-                    >
-                      <RefreshCw size={14} />
-                      Retry
-                    </button>
+              {publicConfig && !publicConfig.enabled ? (
+                <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+                  <div className="bg-sand-light/40 border border-sand/60 rounded-3xl p-8 text-center space-y-3">
+                    <PauseCircle
+                      size={32}
+                      className="text-copper mx-auto"
+                    />
+                    <h2 className="font-heading font-bold text-xl text-navy">
+                      FinSight Research Temporarily Paused
+                    </h2>
+                    <p className="font-body text-sm text-navy/70 max-w-lg mx-auto">
+                      {publicConfig.pausedMessage}
+                    </p>
                   </div>
                 </div>
-              )}
+              ) : (
+                <>
+                  <ResearchInput
+                    query={query}
+                    onQueryChange={setQuery}
+                    selectedCategory={selectedCategory}
+                    onSelectCategory={setSelectedCategory}
+                    onSubmit={runResearch}
+                    isLoading={isLoading}
+                    validationError={validationError}
+                    enabledCategories={publicConfig?.enabledCategories}
+                  />
 
-              {!isLoading && (
-                <HotTopics
-                  disabled={isLoading}
-                  onSelectTopic={(topicQuery, topicCategory) => {
-                    setQuery(topicQuery);
-                    setSelectedCategory(topicCategory);
-                    runResearch(topicQuery, topicCategory);
-                  }}
-                />
+                  {report && !isLoading && (
+                    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowInputMode(false)}
+                        className="font-body text-sm font-medium text-copper hover:text-copper-dark underline underline-offset-4 cursor-pointer"
+                      >
+                        Return to previous brief: &ldquo;{report.report.title}&rdquo;
+                      </button>
+                    </div>
+                  )}
+
+                  {isLoading && (
+                    <ResearchLoading
+                      query={query.trim()}
+                      progress={progress}
+                      onCancel={handleCancel}
+                    />
+                  )}
+
+                  {requestError && !isLoading && (
+                    <div
+                      role="alert"
+                      className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-8"
+                    >
+                      <div className="bg-terracotta/5 border border-terracotta/25 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3">
+                          <AlertCircle
+                            size={20}
+                            className="text-terracotta shrink-0 mt-0.5"
+                          />
+                          <div>
+                            <p className="font-heading font-semibold text-sm text-navy">
+                              Research could not be completed
+                            </p>
+                            <p className="font-body text-sm text-navy/75 mt-0.5">
+                              {requestError}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => runResearch()}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-navy text-white font-body text-xs font-semibold hover:bg-navy-light transition-colors shrink-0 cursor-pointer"
+                        >
+                          <RefreshCw size={14} />
+                          Retry
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isLoading && (publicConfig?.showHotTopics ?? true) && (
+                    <HotTopics
+                      disabled={isLoading}
+                      topics={publicConfig?.hotTopics}
+                      onSelectTopic={(topicQuery, topicCategory) => {
+                        setQuery(topicQuery);
+                        setSelectedCategory(topicCategory);
+                        runResearch(topicQuery, topicCategory);
+                      }}
+                    />
+                  )}
+                </>
               )}
             </section>
           </>

@@ -23,6 +23,7 @@ import {
   LayoutDashboard,
   ShieldCheck,
   Lock,
+  Radar,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { checkAdminSession, logoutAdmin } from "@/app/actions/admin-auth";
@@ -153,6 +154,12 @@ export default function AdminLayout({
       href: "/admin/case-studies",
       icon: Briefcase,
       active: pathname.startsWith("/admin/case-studies"),
+    },
+    {
+      label: "FinSight AI",
+      href: "/admin/finsight",
+      icon: Radar,
+      active: pathname.startsWith("/admin/finsight"),
     },
   ];
 

@@ -1,4 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  getFinSightConfig,
+  recordFinSightQueryLog,
+} from "@/lib/finsight/admin-store";
 import { FinSightServiceError, runFinSightResearch } from "@/lib/finsight/gemini";
 import { checkFinSightRateLimit } from "@/lib/finsight/rate-limit";
 import { validateResearchRequest } from "@/lib/finsight/schema";
@@ -15,6 +19,18 @@ function getClientIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
+  const config = getFinSightConfig();
+  if (!config.enabled) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: config.pausedMessage,
+        code: "FINSIGHT_PAUSED",
+      },
+      { status: 503 }
+    );
+  }
+
   const clientIp = getClientIp(req);
   const rate = checkFinSightRateLimit(clientIp);
   if (!rate.allowed) {
@@ -47,15 +63,42 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const researchParams = {
+    ...validated.data,
+    region:
+      validated.data.region === "IN" && config.defaultRegion
+        ? config.defaultRegion
+        : validated.data.region,
+  };
+
   const wantsStream =
     req.headers.get("accept")?.includes("text/event-stream") ||
     req.nextUrl.searchParams.get("stream") === "true";
 
   if (!wantsStream) {
     try {
-      const result = await runFinSightResearch(validated.data);
+      const result = await runFinSightResearch(researchParams);
+      recordFinSightQueryLog({
+        query: researchParams.query,
+        category: result.meta.categoryLabel,
+        sourcesCount: result.meta.sourcesCount,
+        provider: result.meta.searchProvider,
+        status: "success",
+      });
       return NextResponse.json(result);
     } catch (err) {
+      const message =
+        err instanceof FinSightServiceError
+          ? err.message
+          : "An unexpected error occurred while running financial research.";
+      recordFinSightQueryLog({
+        query: researchParams.query,
+        category: researchParams.category || "Auto-detect",
+        sourcesCount: 0,
+        provider: "N/A",
+        status: "error",
+        errorMessage: message,
+      });
       if (err instanceof FinSightServiceError) {
         return NextResponse.json(
           { success: false, error: err.message, code: err.code },
@@ -63,10 +106,7 @@ export async function POST(req: NextRequest) {
         );
       }
       return NextResponse.json(
-        {
-          success: false,
-          error: "An unexpected error occurred while running financial research.",
-        },
+        { success: false, error: message },
         { status: 500 }
       );
     }
@@ -83,11 +123,31 @@ export async function POST(req: NextRequest) {
       };
 
       try {
-        const result = await runFinSightResearch(validated.data, (progress) => {
+        const result = await runFinSightResearch(researchParams, (progress) => {
           sendEvent("progress", progress);
+        });
+        recordFinSightQueryLog({
+          query: researchParams.query,
+          category: result.meta.categoryLabel,
+          sourcesCount: result.meta.sourcesCount,
+          provider: result.meta.searchProvider,
+          status: "success",
         });
         sendEvent("complete", result);
       } catch (err) {
+        const message =
+          err instanceof FinSightServiceError
+            ? err.message
+            : "An unexpected error occurred while running financial research.";
+        recordFinSightQueryLog({
+          query: researchParams.query,
+          category: researchParams.category || "Auto-detect",
+          sourcesCount: 0,
+          provider: "N/A",
+          status: "error",
+          errorMessage: message,
+        });
+
         if (err instanceof FinSightServiceError) {
           sendEvent("error", {
             success: false,
@@ -98,8 +158,7 @@ export async function POST(req: NextRequest) {
         } else {
           sendEvent("error", {
             success: false,
-            error:
-              "An unexpected error occurred while running financial research.",
+            error: message,
             status: 500,
           });
         }
@@ -117,4 +176,3 @@ export async function POST(req: NextRequest) {
     },
   });
 }
-

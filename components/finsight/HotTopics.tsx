@@ -1,79 +1,91 @@
 "use client";
 
 import { ArrowRight, Flame } from "lucide-react";
+import type { FinSightHotTopic } from "@/lib/finsight/admin-store";
 import { RESEARCH_CATEGORIES, ResearchCategory } from "@/lib/finsight/types";
 
-interface HotTopic {
-  title: string;
-  subtitle: string;
-  query: string;
-  category: ResearchCategory;
-  tag: string;
-}
-
-const HOT_TOPICS: HotTopic[] = [
+const FALLBACK_TOPICS: FinSightHotTopic[] = [
   {
+    id: "topic-upi",
     title: "India's Digital Payments & UPI Ecosystem",
     subtitle:
       "UPI transaction growth, NPCI initiatives, and merchant monetization shifts.",
     query: "Analyse India's digital payments ecosystem",
     category: "payments",
     tag: "Hot Topic",
+    active: true,
   },
   {
+    id: "topic-rbi-lending",
     title: "Latest RBI Digital Lending Guidelines",
     subtitle:
       "Key provisions, FLDG norms, KFS mandates, and compliance impact for fintechs.",
     query: "Research the latest RBI digital lending guidelines",
     category: "regulatory",
     tag: "Regulatory",
+    active: true,
   },
   {
+    id: "topic-razorpay-cashfree",
     title: "Razorpay vs Cashfree",
     subtitle:
       "Side-by-side comparison of business models, products, and market positioning.",
     query: "Compare Razorpay and Cashfree",
     category: "company",
     tag: "Comparison",
+    active: true,
   },
   {
+    id: "topic-funding",
     title: "Indian FinTech Funding Developments",
     subtitle:
       "Recent venture rounds, investor focus on profitability, and M&A activity.",
     query: "Find recent funding developments in Indian fintech",
     category: "funding",
     tag: "Funding",
+    active: true,
   },
   {
+    id: "topic-rbi-policy",
     title: "RBI Monetary Policy & Credit Growth",
     subtitle:
       "Repo rate stance, NBFC liquidity conditions, and banking credit trends.",
     query: "Analyse RBI monetary policy stance and India credit growth trends",
     category: "markets",
     tag: "Markets",
+    active: true,
   },
   {
+    id: "topic-aa-embedded",
     title: "Account Aggregator & Embedded Finance",
     subtitle:
       "Consent-based financial data sharing and adoption across Indian lenders.",
     query: "Analyse India Account Aggregator and embedded finance adoption",
     category: "industry",
     tag: "Ecosystem",
+    active: true,
   },
 ];
 
 interface HotTopicsProps {
   onSelectTopic: (query: string, category: ResearchCategory) => void;
   disabled?: boolean;
+  topics?: FinSightHotTopic[];
 }
 
 export default function HotTopics({
   onSelectTopic,
   disabled = false,
+  topics,
 }: HotTopicsProps) {
+  const list = topics && topics.length > 0 ? topics : FALLBACK_TOPICS;
   const categoryLabelMap = new Map(
     RESEARCH_CATEGORIES.map((c) => [c.id, c.label])
   );
+
+  if (topics && topics.length === 0) {
+    return null;
+  }
 
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
@@ -90,9 +102,9 @@ export default function HotTopics({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {HOT_TOPICS.map((topic) => (
+        {list.map((topic) => (
           <button
-            key={topic.query}
+            key={topic.id}
             type="button"
             disabled={disabled}
             onClick={() => onSelectTopic(topic.query, topic.category)}
@@ -128,4 +140,3 @@ export default function HotTopics({
     </section>
   );
 }
-

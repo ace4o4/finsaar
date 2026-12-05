@@ -1,3 +1,5 @@
+import { getFinSightConfig } from "./admin-store";
+
 interface RateBucket {
   count: number;
   resetAt: number;
@@ -11,8 +13,20 @@ let dailyUsage = {
 };
 
 const IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const IP_MAX_REQUESTS = Number(process.env.FINSIGHT_IP_HOURLY_LIMIT || 15);
-const DAILY_BUDGET = Number(process.env.FINSIGHT_DAILY_BUDGET || 150);
+
+export function getFinSightUsageSnapshot() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (dailyUsage.dateKey !== today) {
+    dailyUsage = { dateKey: today, count: 0 };
+  }
+  const config = getFinSightConfig();
+  return {
+    dateKey: dailyUsage.dateKey,
+    todayCount: dailyUsage.count,
+    dailyBudget: config.dailyBudget,
+    hourlyIpLimit: config.hourlyIpLimit,
+  };
+}
 
 export function checkFinSightRateLimit(clientIp: string): {
   allowed: boolean;
@@ -21,12 +35,13 @@ export function checkFinSightRateLimit(clientIp: string): {
 } {
   const now = Date.now();
   const today = new Date().toISOString().slice(0, 10);
+  const config = getFinSightConfig();
 
   if (dailyUsage.dateKey !== today) {
     dailyUsage = { dateKey: today, count: 0 };
   }
 
-  if (dailyUsage.count >= DAILY_BUDGET) {
+  if (dailyUsage.count >= config.dailyBudget) {
     return {
       allowed: false,
       reason:
@@ -44,14 +59,14 @@ export function checkFinSightRateLimit(clientIp: string): {
     return { allowed: true };
   }
 
-  if (existing.count >= IP_MAX_REQUESTS) {
+  if (existing.count >= config.hourlyIpLimit) {
     const retryAfterSeconds = Math.max(
       1,
       Math.ceil((existing.resetAt - now) / 1000)
     );
     return {
       allowed: false,
-      reason: `Rate limit reached (${IP_MAX_REQUESTS} research queries per hour). Please wait ${Math.ceil(retryAfterSeconds / 60)} minute(s) before retrying.`,
+      reason: `Rate limit reached (${config.hourlyIpLimit} research queries per hour). Please wait ${Math.ceil(retryAfterSeconds / 60)} minute(s) before retrying.`,
       retryAfterSeconds,
     };
   }
@@ -60,4 +75,3 @@ export function checkFinSightRateLimit(clientIp: string): {
   dailyUsage.count += 1;
   return { allowed: true };
 }
-
