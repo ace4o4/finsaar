@@ -18,6 +18,7 @@ const navLinks = [
   },
   // { label: "Calculator", href: "/calculator" },
   { label: "Blog", href: "/blog" },
+  { label: "FinSight", href: "/finsight" },
   { label: "About", href: "/about" },
   { 
     label: "Resources", 
