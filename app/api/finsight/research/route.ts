@@ -75,14 +75,19 @@ export async function POST(req: NextRequest) {
     req.headers.get("accept")?.includes("text/event-stream") ||
     req.nextUrl.searchParams.get("stream") === "true";
 
+  const startedAt = Date.now();
+
   if (!wantsStream) {
     try {
       const result = await runFinSightResearch(researchParams);
       recordFinSightQueryLog({
         query: researchParams.query,
         category: result.meta.categoryLabel,
+        region: result.meta.region,
         sourcesCount: result.meta.sourcesCount,
         provider: result.meta.searchProvider,
+        model: result.meta.model,
+        durationMs: Date.now() - startedAt,
         status: "success",
       });
       return NextResponse.json(result);
@@ -94,8 +99,13 @@ export async function POST(req: NextRequest) {
       recordFinSightQueryLog({
         query: researchParams.query,
         category: researchParams.category || "Auto-detect",
+        region: researchParams.region,
         sourcesCount: 0,
-        provider: "N/A",
+        provider: process.env.TAVILY_API_KEY?.trim()
+          ? "Tavily"
+          : "Live Web Discovery",
+        model: process.env.GEMINI_MODEL?.trim() || "gemini-3-flash-preview",
+        durationMs: Date.now() - startedAt,
         status: "error",
         errorMessage: message,
       });
@@ -129,8 +139,11 @@ export async function POST(req: NextRequest) {
         recordFinSightQueryLog({
           query: researchParams.query,
           category: result.meta.categoryLabel,
+          region: result.meta.region,
           sourcesCount: result.meta.sourcesCount,
           provider: result.meta.searchProvider,
+          model: result.meta.model,
+          durationMs: Date.now() - startedAt,
           status: "success",
         });
         sendEvent("complete", result);
@@ -142,8 +155,13 @@ export async function POST(req: NextRequest) {
         recordFinSightQueryLog({
           query: researchParams.query,
           category: researchParams.category || "Auto-detect",
+          region: researchParams.region,
           sourcesCount: 0,
-          provider: "N/A",
+          provider: process.env.TAVILY_API_KEY?.trim()
+            ? "Tavily"
+            : "Live Web Discovery",
+          model: process.env.GEMINI_MODEL?.trim() || "gemini-3-flash-preview",
+          durationMs: Date.now() - startedAt,
           status: "error",
           errorMessage: message,
         });

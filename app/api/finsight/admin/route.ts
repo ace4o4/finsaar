@@ -29,18 +29,23 @@ export async function GET() {
   const logs = getFinSightQueryLogs();
   const usage = getFinSightUsageSnapshot();
 
+  const geminiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const tavilyKey = process.env.TAVILY_API_KEY?.trim() || "";
+  const maskKey = (k: string) =>
+    k.length > 10 ? `${k.slice(0, 6)}...${k.slice(-4)}` : k ? "Configured" : "";
+
   return NextResponse.json({
     success: true,
     config,
     logs,
     usage,
     providers: {
-      hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      hasGeminiKey: Boolean(geminiKey),
+      geminiKeyMasked: maskKey(geminiKey),
       geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-3-flash-preview",
-      hasTavilyKey: Boolean(process.env.TAVILY_API_KEY?.trim()),
-      activeSearchProvider: process.env.TAVILY_API_KEY?.trim()
-        ? "Tavily"
-        : "Live Web Discovery",
+      hasTavilyKey: Boolean(tavilyKey),
+      tavilyKeyMasked: maskKey(tavilyKey),
+      activeSearchProvider: tavilyKey ? "Tavily" : "Live Web Discovery",
     },
   });
 }

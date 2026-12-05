@@ -17,8 +17,11 @@ export interface FinSightQueryLog {
   timestamp: string;
   query: string;
   category: string;
+  region?: string;
   sourcesCount: number;
   provider: string;
+  model?: string;
+  durationMs?: number;
   status: "success" | "error";
   errorMessage?: string;
 }
